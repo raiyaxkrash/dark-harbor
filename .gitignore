@@ -1,0 +1,9 @@
+/Тёмная гавань.html
+/Dark-Harbor.zip
+/tests/*.jpg
+__pycache__/
+*.pyc
+.env
+.env.*
+.DS_Store
+Thumbs.db

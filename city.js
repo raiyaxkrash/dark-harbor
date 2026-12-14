@@ -137,39 +137,12 @@ city.forEach(o=>{
  o.y=centers[d][1]+(Math.floor(n/5)-1.5)*5.8+Math.sin(n*2)*1.2;
 });
 let volume=0,cityQuery='',cityDistrict=-1;
-function panorama(d){return '<div class="panorama" style="--dx:'+d%2*100+'%;--dy:'+Math.floor(d/2)*50+'%"></div>'}
-function galleryButtons(){return '<div class="volumes">'+ib('prev','back','Предыдущие дела')+btn('overview',icon('list',17)+'<span>Все дела</span>','archive-link','aria-label="Все расследования"')+ib('next','arrow','Следующие дела')+'</div>'}
-function atlasButton(){return '<div class="atlas-group">'+btn('atlas',icon('map',18)+'Весь город <b>108</b>','atlas-btn')+btn('side',icon('search',17)+'Поручение <b>'+s.side+'/4</b>','atlas-btn')+btn('points',icon('pin',17)+'<span>'+(planFocus?'По делу':'Все метки')+'</span>','atlas-btn '+(planFocus?'on':''),'title="Показать или скрыть места города" aria-label="Все метки"')+'</div>'}
-function cityDone(o){return s.city.includes(o.id)||Math.floor(o.id/8)===current&&s.seen.includes(o.id%8)}
-function searchCity(){
- const q=cityQuery.trim().toLowerCase().replaceAll('ё','е');
- const visible=city.filter(o=>(cityDistrict<0||o.district===cityDistrict)&&[o.name,o.address,districts[o.district]].join(' ').toLowerCase().replaceAll('ё','е').includes(q));
- const list=dlg.querySelector('#directory');if(!list)return;
- list.innerHTML=visible.map(o=>btn('city:'+o.id,'<span class="dot">'+(cityDone(o)?icon('check',15):o.id+1)+'</span><span>'+o.name+'<small>'+o.address+'</small></span>'+(Math.floor(o.id/8)===current?icon('folder',16):''),'spot directory-item '+(cityDone(o)?'done':''))).join('')||'<p class="muted">Ничего не найдено. Попробуйте часть названия или другой район.</p>';
- list.scrollTop=0;dlg.querySelector('#howmany').textContent=visible.length+' из 108';
- const field=dlg.querySelector('.citymap');
- if(!q&&cityDistrict<0){
- field.classList.remove('focused');field.style.backgroundPosition='center';field.innerHTML=districts.map((title,i)=>btn('district:'+i,icon('pin',17)+title+' · '+offsets[i],'district-tag','style="left:'+centers[i][0]+'%;top:'+centers[i][1]+'%"')).join('')
- }else{
- let d=cityDistrict;field.classList.toggle('focused',d!==-1);
- if(d!==-1)field.style.backgroundPosition=centers[d][0]+'% '+centers[d][1]+'%';
- else field.style.backgroundPosition='center';
- field.innerHTML=visible.map(o=>{
- let x=d<0?o.x:50+(o.x-centers[d][0])*3.35,y=d<0?o.y:40+(o.y-centers[d][1])*2.45;
- return btn('city:'+o.id,String(o.id+1),'townpin '+(cityDone(o)?'visited':''),'style="left:'+x+'%;top:'+y+'%" title="'+o.name+'" aria-label="'+o.name+'"')
- }).join('')
- }
-}
-function atlas(reset=false){
- if(reset){cityQuery='';cityDistrict=-1}
- openModal('<div class="atlas-title">'+heading('Справочник · 108 мест','Северинск')+btn('side',icon('search',16)+'Поручение · '+s.side+'/4','secondary')+'</div><div class="atlas-controls"><input type="search" id="lookup" autocomplete="off" placeholder="Название или адрес" value="'+esc(cityQuery)+'" aria-label="Поиск по городу"><select id="district" aria-label="Район"><option value="-1">Все районы</option>'+districts.map((d,i)=>'<option value="'+i+'" '+(cityDistrict===i?'selected':'')+'>'+d+'</option>').join('')+'</select></div><div class="atlas-layout"><div><div class="citymap"></div><div class="sectiontitle"><span class="muted" id="howmany"></span>'+btn('trail',icon('link',16)+'Скрытый след','textbtn')+btn('atlas',icon('reset',16)+'Весь город','textbtn')+'</div></div><div id="directory"></div></div>','atlas');
- dlg.querySelector('#lookup').oninput=e=>{cityQuery=e.target.value;searchCity()};
- dlg.querySelector('#district').onchange=e=>{cityDistrict=Number(e.target.value);searchCity()};searchCity()
-}
+function panorama(d){d%=6;return '<div class="panorama" style="--dx:'+d%2*100+'%;--dy:'+Math.floor(d/2)*50+'%"></div>'}
+function galleryButtons(){return '<div class="volumes">'+ib('prev','back','Предыдущие дела')+btn('overview',icon('list',17)+'<span>Все дела · '+(volume+1)+'/'+cases.length/3+'</span>','archive-link','aria-label="Все расследования"')+ib('next','arrow','Следующие дела')+'</div>'}
 function cityVisit(id,inspect=false){
- const o=city[id];
- if(Math.floor(id/8)===current){visit(id%8);return}
- if(!s.city.includes(id)){s.city.push(id);save()}
+ const o=city[id];if(!inspect&&aim!==id)focusLot(id);
+ let index=findScene(c,id);if(index>=0){visit(index);return}
+ if(!s.city.includes(id)){s.city.push(id);travel(id);save();showMap()}
  const relevant=o.caseId===current;
  const personal=trails[current][2].findIndex(x=>x[0]===id);
  if(inspect&&personal===s.trail){s.trail++;save();showMap()}
@@ -177,12 +150,16 @@ function cityVisit(id,inspect=false){
  if(inspect&&relevant&&s.side===o.step){s.side++;save();showMap()}
  const unlocked=relevant&&o.step<s.side;
  const searchResult=found?'<div class="quote"><b>'+trails[current][2][personal][1]+'</b><p>'+trails[current][2][personal][2]+'</p></div>'+btn('trail','Продолжить скрытый след'+icon('arrow',16),'primary wide'):unlocked?'<div class="quote"><b>'+errands[current][0]+' · '+(o.step+1)+'/4</b><p>'+o.reveal+'</p></div>':inspect?'<p class="muted">Вы осмотрели это место. Новых следов по текущему поручению здесь нет.</p>':'';
- openModal(panorama(o.district)+'<div class="pad">'+heading(districts[o.district]+' · '+o.address,o.name)+'<p>'+o.text+'</p>'+searchResult+(!inspect&&!unlocked&&!found?btn('inspect:'+id,icon('search')+'Осмотреть место','primary wide'):'')+'<div class="row bottom">'+btn('directory',icon('back',17)+'Справочник','secondary grow')+btn('side','Поручение · '+s.side+'/4','secondary grow')+'</div></div>','brief')
+ openModal(panorama(o.district)+'<div class="pad">'+heading(districts[o.district]+' · '+o.address,o.name)+addressDetails(o)+searchResult+(inspect?btn('mail','Дневник почтальона · район '+Math.min(postalProgress()[o.district],3)+'/3','textbtn'):'')+(!inspect&&!unlocked&&!found?btn('inspect:'+id,icon('search')+'Осмотреть место','primary wide'):'')+'<div class="row bottom">'+btn('directory',icon('back',17)+'Справочник','secondary grow')+btn('side','Поручение · '+s.side+'/4','secondary grow')+'</div></div>','brief')
 }
 function sideTask(){
  let [t,desc,steps]=errands[current];
  openModal(heading('Поручение · '+s.side+' из 4',t)+'<p>'+desc+'</p>'+steps.slice(0,s.side).map(([name,d,l,reveal],i)=>'<div class="quote"><b>'+number(i)+'　'+name+'</b><p>'+reveal+'</p></div>').join('')+(s.side<4?'<p class="muted">Найдите следующий адрес через «Весь город» и осмотрите место. Это отдельная история, её можно закончить в любой момент.</p>'+btn('atlas',icon('map',18)+'Найти адрес','primary wide'):'<p class="saved">'+icon('check')+'Поручение выполнено</p>')+btn('close','К карте','secondary wide'))
 }
+
+
+
+
 
 
 

@@ -6,7 +6,7 @@ function photo(k){
  return '<button class="snapshot" type="button" aria-expanded="false" title="Увеличить или свернуть снимок" data-do="photo"><span style="--dx:'+current%3*50+'%;--dy:'+Math.floor(current/3)*50+'%"></span><small>'+icon('search',15)+captions[current]+'</small></button>'
 }
 function puzzleBoard(){
- if(current===0||current===1){
+ if(current===0||current===1||current>=9){
  return '<div class="tumblers">'+Array.from({length:4},(_,j)=>(current===1&&j===2?'<b>:</b>':'')+'<div>'+btn('roll:'+j+':1',icon('plus',17),'','aria-label="Увеличить цифру '+(j+1)+'"')+'<output class="digit">0</output>'+btn('roll:'+j+':9',icon('minus',17),'','aria-label="Уменьшить цифру '+(j+1)+'"')+'</div>').join('')+'</div>'
  }
  if(current===5)return '<div class="coord">'+Array.from({length:49},(_,n)=>{const x=n%7,y=Math.floor(n/7);return !x||!y?'<span>'+(x||y||'↗')+'</span>':btn('square:0'+x+'0'+y,x===4&&y===3?'◆':'·','gridcell','aria-label="Столбец '+x+', строка '+y+'"')}).join('')+'</div><p class="muted gridnote">◆ Станция замеров. На карте север вверху.</p>';
@@ -49,7 +49,9 @@ function timeline(){
 }
 function ledgerSummary(){
  const all=cases.map((v,i)=>[v,loadCase(i)]);
- return '<div class="progressgrid">'+all.map(([v,st],i)=>btn('open:'+i,'<span class="mini">'+cover(i)+'</span><span><b>'+v.title+'</b><small>'+(st.solved?'Раскрыто':st.started?'В работе':'Новое дело')+' · '+st.read.length+'/'+v.places.flatMap(p=>p[4]).length+' улик · след '+st.trail+'/3</small></span>'+icon(st.solved?'check':'arrow',18),'entry')).join('')+'</div>'
+ return '<div class="progressgrid">'+all.map(([v,st],i)=>btn('open:'+i,'<span class="mini">'+cover(i)+'</span><span><b>'+number(i)+'　'+v.title+'</b><small>'+v.level+' · '+(st.solved?'Раскрыто':st.started?'В работе':'Новое дело')+' · '+st.read.length+'/'+v.places.flatMap(p=>p[4]).length+' улик · след '+st.trail+'/3</small></span>'+icon(st.solved?'check':'arrow',18),'entry')).join('')+'</div>'
 }
-function overview(){openModal(heading('Северинск · 1996','Все расследования')+ledgerSummary(),'archive')}
+
+
+
 
